@@ -32,15 +32,19 @@ export function getTuningZones(
   tuning = STANDARD_TUNING,
   inTuneCents = 5,
   nearTuneCents = 50,
+  referenceFrequency = 440,
 ) {
-  return tuning.map((string) => ({
-    string: string.string,
-    label: string.label,
-    note: `${string.note}${string.octave}`,
-    center: string.frequency,
-    inTuneStart: frequencyForCents(string.frequency, -inTuneCents),
-    inTuneEnd: frequencyForCents(string.frequency, inTuneCents),
-    nearStart: frequencyForCents(string.frequency, -nearTuneCents),
-    nearEnd: frequencyForCents(string.frequency, nearTuneCents),
-  }));
+  return tuning.map((string) => {
+    const center = string.frequency * (referenceFrequency / 440);
+    return {
+      string: string.string,
+      label: string.label,
+      note: `${string.note}${string.octave}`,
+      center,
+      inTuneStart: frequencyForCents(center, -inTuneCents),
+      inTuneEnd: frequencyForCents(center, inTuneCents),
+      nearStart: frequencyForCents(center, -nearTuneCents),
+      nearEnd: frequencyForCents(center, nearTuneCents),
+    };
+  });
 }

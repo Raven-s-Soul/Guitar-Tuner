@@ -9,6 +9,8 @@ A private, microphone-based guitar tuner for iPhone and Android.
 - Standard guitar tuning: E2, A2, D3, G3, B3, E4.
 - Alternate presets: Drop D, DADGAD, Open G, and Open D.
 - Adjustable in-tune tolerance: strict ±5, normal ±10, or relaxed ±20 cents.
+- A4 reference calibration at 440 Hz or 442 Hz, with string targets and spectrum
+  zones scaled to the selected reference.
 - Detects the played note, nearest string, and pitch error in cents.
 - Shows flat/sharp guidance and an in-tune indicator.
 - Separate stable-result card that remains visible during silence and after stop.
@@ -16,7 +18,7 @@ A private, microphone-based guitar tuner for iPhone and Android.
   remain readable instead of being overwritten by the live meter.
 - Frequency spectrum canvas with a curve, a detected-frequency marker, green
   in-tune zones, and amber near-tune zones (±50 cents). Zones follow the selected
-  tuning and tolerance.
+  tuning, tolerance, and reference frequency.
 - Processes audio on the device; nothing is recorded or uploaded.
 - Offline app-shell caching after the first visit.
 
@@ -37,7 +39,7 @@ this project setup.
 
 ## Use
 
-1. Open the app and choose a tuning preset and in-tune tolerance.
+1. Open the app and choose a tuning preset, in-tune tolerance, and A4 reference.
 2. Allow microphone access when asked, then press **Start listening**.
 3. Play one guitar string.
 4. Watch the live meter and the frequency spectrum.
@@ -47,9 +49,9 @@ this project setup.
 7. Press **Stop listening** when finished. The last stable result and spectrum
    remain available until you start again or press **Clear**.
 
-Changing the tuning or tolerance clears the current analysis so old readings are
-not interpreted with the wrong targets. Standard tuning and ±5 cents are the
-defaults.
+Changing the tuning, tolerance, or reference clears the current analysis so old
+readings are not interpreted with the wrong targets. Standard tuning, ±5 cents,
+and 440 Hz are the defaults.
 
 On iPhone, the app can be added to the Home Screen from Safari's Share menu.
 On Android, Chrome can offer an install option.
@@ -64,8 +66,8 @@ node --test tests/*.test.mjs
 ```
 
 The tests cover sine waves, guitar-like harmonics, low E, silence, noise, note
-conversion, tuning presets and tolerance, stable-reading detection, transition
-history, and logarithmic spectrum/tuning-zone calculations.
+conversion, tuning presets, tolerance, and reference calibration, stable-reading
+detection, transition history, and logarithmic spectrum/tuning-zone calculations.
 
 ## Project structure
 
@@ -89,6 +91,8 @@ history, and logarithmic spectrum/tuning-zone calculations.
   Standard, Drop D, DADGAD, Open G, and Open D.
 - Tolerance is selectable because different players prefer different amounts of
   pitch error before the app declares a note in tune.
+- A4 reference is selectable for players using 440 Hz or 442 Hz; all tuning targets
+  scale together so note names and string guidance stay consistent.
 - English interface text.
 - Microphone starts only after the user presses the button.
 - Live readings are throttled; stable results require three consistent readings.

@@ -114,7 +114,9 @@ a {
 
 .tuner-controls {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
+  gap: 8px 16px;
   margin: -8px 0 16px;
 }
 

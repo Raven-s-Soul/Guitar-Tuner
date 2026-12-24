@@ -33,3 +33,10 @@ test('converts spectrum positions back to frequencies', () => {
     Math.abs(positionToFrequency(0.5, 60, 500) - Math.sqrt(60 * 500)) < 1e-9,
   );
 });
+
+test('scales tuning zones to the selected A4 reference', () => {
+  const zones = getTuningZones(undefined, 5, 50, 442);
+  const lowE = zones.find((zone) => zone.string === 6);
+
+  assert.ok(Math.abs(lowE.center - 82.41 * (442 / 440)) < 1e-9);
+});

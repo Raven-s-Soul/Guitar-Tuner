@@ -31,6 +31,7 @@ const stringList = document.getElementById('string-list');
 const stringsTitle = document.getElementById('strings-title');
 const tuningPresetSelect = document.getElementById('tuning-preset');
 const toleranceSelect = document.getElementById('tolerance-select');
+const referenceSelect = document.getElementById('reference-select');
 const inTuneLegend = document.getElementById('in-tune-legend');
 const nearTuneLegend = document.getElementById('near-tune-legend');
 const stableCard = document.querySelector('.stable-card');
@@ -60,6 +61,7 @@ let activeTuningId = 'standard';
 let activeTuningName = 'Standard';
 let activeTuning = STANDARD_TUNING;
 let inTuneCents = 5;
+let referenceFrequency = 440;
 const nearTuneCents = 50;
 let stabilityTracker = new PitchStabilityTracker({
   stableFrames: 3,
@@ -95,7 +97,8 @@ function renderStringList() {
 
     const note = document.createElement('span');
     note.className = 'string-note';
-    note.textContent = `${string.note}${string.octave} · ${string.frequency.toFixed(2)} Hz`;
+    const displayFrequency = string.frequency * (referenceFrequency / 440);
+    note.textContent = `${string.note}${string.octave} · ${displayFrequency.toFixed(2)} Hz`;
 
     item.append(number, name, note);
     fragment.append(item);
@@ -143,8 +146,8 @@ function showNoPitch() {
 }
 
 function showPitch(frequency) {
-  const note = noteFromFrequency(frequency);
-  const guidance = getTuningGuidance(frequency, activeTuning, { inTuneCents });
+  const note = noteFromFrequency(frequency, referenceFrequency);
+  const guidance = getTuningGuidance(frequency, activeTuning, { inTuneCents, referenceFrequency });
   if (!note || !guidance) {
     clearPitch();
     return;
@@ -194,8 +197,8 @@ function renderStableEmpty() {
 }
 
 function renderStableResult(entry) {
-  const note = noteFromFrequency(entry.frequency);
-  const guidance = getTuningGuidance(entry.frequency, activeTuning, { inTuneCents });
+  const note = noteFromFrequency(entry.frequency, referenceFrequency);
+  const guidance = getTuningGuidance(entry.frequency, activeTuning, { inTuneCents, referenceFrequency });
 
   stableStatus.textContent = 'Held';
   stableNote.textContent = note ? `${note.note}${note.octave}` : '—';
@@ -229,8 +232,8 @@ function renderHistory() {
 
   const fragment = document.createDocumentFragment();
   for (const entry of pitchHistory.entries) {
-    const note = noteFromFrequency(entry.frequency);
-    const guidance = getTuningGuidance(entry.frequency, activeTuning, { inTuneCents });
+    const note = noteFromFrequency(entry.frequency, referenceFrequency);
+    const guidance = getTuningGuidance(entry.frequency, activeTuning, { inTuneCents, referenceFrequency });
     const item = document.createElement('li');
     item.className = 'history-item';
 
@@ -300,7 +303,7 @@ function drawSpectrum(data = null, markerFrequency = null, sampleRate = 44100) {
     context.stroke();
   }
 
-  for (const zone of getTuningZones(activeTuning, inTuneCents, nearTuneCents)) {
+  for (const zone of getTuningZones(activeTuning, inTuneCents, nearTuneCents, referenceFrequency)) {
     const nearStart = frequencyToPosition(
       zone.nearStart,
       SPECTRUM_MIN_FREQUENCY,
@@ -411,6 +414,7 @@ function populateTuningPresets() {
 function updateAnalysisControls() {
   tuningPresetSelect.value = activeTuningId;
   toleranceSelect.value = String(inTuneCents);
+  referenceSelect.value = String(referenceFrequency);
   stringsTitle.textContent = `${activeTuningName} tuning`;
   spectrumCanvas.setAttribute(
     'aria-label',
@@ -608,6 +612,13 @@ tuningPresetSelect.addEventListener('change', () => {
 toleranceSelect.addEventListener('change', () => {
   inTuneCents = Number(toleranceSelect.value);
   clearAnalysis();
+  updateAnalysisControls();
+});
+
+referenceSelect.addEventListener('change', () => {
+  referenceFrequency = Number(referenceSelect.value);
+  clearAnalysis();
+  renderStringList();
   updateAnalysisControls();
 });
 

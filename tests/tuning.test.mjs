@@ -67,3 +67,19 @@ test('honors configurable in-tune tolerance', () => {
   assert.equal(strict.inTune, false);
   assert.equal(relaxed.inTune, true);
 });
+
+test('uses the selected A4 reference for note conversion', () => {
+  const result = noteFromFrequency(442, 442);
+
+  assert.equal(result.note, 'A');
+  assert.equal(result.octave, 4);
+  assert.equal(result.cents, 0);
+});
+
+test('scales string targets to the selected A4 reference', () => {
+  const target = 82.41 * (442 / 440);
+  const result = getTuningGuidance(target, undefined, { referenceFrequency: 442 });
+
+  assert.equal(result.inTune, true);
+  assert.ok(Math.abs(result.target.frequency - target) < 1e-9);
+});

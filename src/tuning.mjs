@@ -66,15 +66,15 @@ export function getTuningPreset(id) {
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 
 /** Convert a frequency to the nearest equal-tempered note. */
-export function noteFromFrequency(frequency) {
+export function noteFromFrequency(frequency, referenceFrequency = 440) {
   if (!Number.isFinite(frequency) || frequency <= 0) {
     return null;
   }
 
-  const midi = 69 + 12 * Math.log2(frequency / 440);
+  const midi = 69 + 12 * Math.log2(frequency / referenceFrequency);
   const nearestMidi = Math.round(midi);
   const noteIndex = ((nearestMidi % 12) + 12) % 12;
-  const targetFrequency = 440 * 2 ** ((nearestMidi - 69) / 12);
+  const targetFrequency = referenceFrequency * 2 ** ((nearestMidi - 69) / 12);
 
   return {
     note: NOTE_NAMES[noteIndex],
@@ -88,7 +88,7 @@ export function noteFromFrequency(frequency) {
 export function getTuningGuidance(
   frequency,
   tuning = STANDARD_TUNING,
-  { inTuneCents = 5, matchCents = 50 } = {},
+  { inTuneCents = 5, matchCents = 50, referenceFrequency = 440 } = {},
 ) {
   if (!Number.isFinite(frequency) || frequency <= 0 || tuning.length === 0) {
     return null;
@@ -98,7 +98,8 @@ export function getTuningGuidance(
   let closestCents = Infinity;
 
   for (const string of tuning) {
-    const cents = Math.round(1200 * Math.log2(frequency / string.frequency));
+    const scaledFrequency = string.frequency * (referenceFrequency / 440);
+    const cents = Math.round(1200 * Math.log2(frequency / scaledFrequency));
     if (Math.abs(cents) < Math.abs(closestCents)) {
       closest = string;
       closestCents = cents;
@@ -106,13 +107,14 @@ export function getTuningGuidance(
   }
 
   const inTune = Math.abs(closestCents) <= inTuneCents;
+  const targetFrequency = closest.frequency * (referenceFrequency / 440);
   return {
     string: closest.string,
     label: closest.label,
     target: {
       note: closest.note,
       octave: closest.octave,
-      frequency: closest.frequency,
+      frequency: targetFrequency,
     },
     cents: closestCents,
     direction: inTune ? 'in tune' : closestCents < 0 ? 'flat' : 'sharp',
