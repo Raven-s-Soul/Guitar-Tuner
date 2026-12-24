@@ -10,7 +10,9 @@ import {
 } from './src/spectrum.mjs';
 import {
   STANDARD_TUNING,
+  TUNING_PRESETS,
   getTuningGuidance,
+  getTuningPreset,
   noteFromFrequency,
 } from './src/tuning.mjs';
 
@@ -26,6 +28,11 @@ const listenButton = document.getElementById('listen-button');
 const listenButtonIcon = document.getElementById('listen-button-icon');
 const listenButtonLabel = document.getElementById('listen-button-label');
 const stringList = document.getElementById('string-list');
+const stringsTitle = document.getElementById('strings-title');
+const tuningPresetSelect = document.getElementById('tuning-preset');
+const toleranceSelect = document.getElementById('tolerance-select');
+const inTuneLegend = document.getElementById('in-tune-legend');
+const nearTuneLegend = document.getElementById('near-tune-legend');
 const stableCard = document.querySelector('.stable-card');
 const stableStatus = document.getElementById('stable-status');
 const stableNote = document.getElementById('stable-note');
@@ -49,6 +56,11 @@ let lastLiveUpdate = 0;
 let lastSpectrumUpdate = 0;
 let isListening = false;
 let currentFrequency = null;
+let activeTuningId = 'standard';
+let activeTuningName = 'Standard';
+let activeTuning = STANDARD_TUNING;
+let inTuneCents = 5;
+const nearTuneCents = 50;
 let stabilityTracker = new PitchStabilityTracker({
   stableFrames: 3,
   toleranceCents: 20,
@@ -64,9 +76,11 @@ function formatTime(timestamp) {
 }
 
 function renderStringList() {
+  stringList.replaceChildren();
+  stringsTitle.textContent = `${activeTuningName} tuning`;
   const fragment = document.createDocumentFragment();
 
-  for (const string of STANDARD_TUNING) {
+  for (const string of activeTuning) {
     const item = document.createElement('li');
     item.className = 'string-item';
     item.dataset.string = String(string.string);
@@ -104,8 +118,10 @@ function clearPitch() {
   currentFrequency = null;
   detectedNote.textContent = '—';
   detectedFrequency.textContent = 'Play a string to begin';
-  stringLabel.textContent = 'Standard tuning';
-  guidanceText.textContent = 'E2 · A2 · D3 · G3 · B3 · E4';
+  stringLabel.textContent = `${activeTuningName} tuning`;
+  guidanceText.textContent = activeTuning
+    .map((string) => `${string.note}${string.octave}`)
+    .join(' · ');
   centsText.textContent = 'Waiting for a clear pitch';
   meterNeedle.classList.remove('is-visible');
   meterNeedle.style.setProperty('--needle-position', '50%');
@@ -128,7 +144,7 @@ function showNoPitch() {
 
 function showPitch(frequency) {
   const note = noteFromFrequency(frequency);
-  const guidance = getTuningGuidance(frequency);
+  const guidance = getTuningGuidance(frequency, activeTuning, { inTuneCents });
   if (!note || !guidance) {
     clearPitch();
     return;
@@ -179,7 +195,7 @@ function renderStableEmpty() {
 
 function renderStableResult(entry) {
   const note = noteFromFrequency(entry.frequency);
-  const guidance = getTuningGuidance(entry.frequency);
+  const guidance = getTuningGuidance(entry.frequency, activeTuning, { inTuneCents });
 
   stableStatus.textContent = 'Held';
   stableNote.textContent = note ? `${note.note}${note.octave}` : '—';
@@ -214,7 +230,7 @@ function renderHistory() {
   const fragment = document.createDocumentFragment();
   for (const entry of pitchHistory.entries) {
     const note = noteFromFrequency(entry.frequency);
-    const guidance = getTuningGuidance(entry.frequency);
+    const guidance = getTuningGuidance(entry.frequency, activeTuning, { inTuneCents });
     const item = document.createElement('li');
     item.className = 'history-item';
 
@@ -284,7 +300,7 @@ function drawSpectrum(data = null, markerFrequency = null, sampleRate = 44100) {
     context.stroke();
   }
 
-  for (const zone of getTuningZones()) {
+  for (const zone of getTuningZones(activeTuning, inTuneCents, nearTuneCents)) {
     const nearStart = frequencyToPosition(
       zone.nearStart,
       SPECTRUM_MIN_FREQUENCY,
@@ -378,6 +394,30 @@ function drawSpectrum(data = null, markerFrequency = null, sampleRate = 44100) {
     context.lineTo(markerX, height);
     context.stroke();
   }
+}
+
+function populateTuningPresets() {
+  const fragment = document.createDocumentFragment();
+  for (const preset of TUNING_PRESETS) {
+    const option = document.createElement('option');
+    option.value = preset.id;
+    option.textContent = preset.name;
+    fragment.append(option);
+  }
+  tuningPresetSelect.replaceChildren(fragment);
+  tuningPresetSelect.value = activeTuningId;
+}
+
+function updateAnalysisControls() {
+  tuningPresetSelect.value = activeTuningId;
+  toleranceSelect.value = String(inTuneCents);
+  stringsTitle.textContent = `${activeTuningName} tuning`;
+  spectrumCanvas.setAttribute(
+    'aria-label',
+    `${activeTuningName} tuning frequency spectrum zones`,
+  );
+  inTuneLegend.textContent = `In tune · ±${inTuneCents} cents`;
+  nearTuneLegend.textContent = `Near · ±${nearTuneCents} cents`;
 }
 
 function updateButton() {
@@ -555,6 +595,22 @@ listenButton.addEventListener('click', () => {
   }
 });
 
+tuningPresetSelect.addEventListener('change', () => {
+  const preset = getTuningPreset(tuningPresetSelect.value);
+  activeTuningId = preset.id;
+  activeTuningName = preset.name;
+  activeTuning = preset.strings;
+  clearAnalysis();
+  renderStringList();
+  updateAnalysisControls();
+});
+
+toleranceSelect.addEventListener('change', () => {
+  inTuneCents = Number(toleranceSelect.value);
+  clearAnalysis();
+  updateAnalysisControls();
+});
+
 clearHistoryButton.addEventListener('click', clearAnalysis);
 
 document.addEventListener('visibilitychange', () => {
@@ -569,11 +625,13 @@ window.addEventListener('pagehide', () => {
   }
 });
 
+populateTuningPresets();
 renderStringList();
 clearPitch();
 renderStableEmpty();
 renderHistory();
 drawSpectrum();
+updateAnalysisControls();
 updateButton();
 
 if ('serviceWorker' in navigator) {

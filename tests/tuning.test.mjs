@@ -1,7 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { getTuningGuidance, noteFromFrequency } from '../src/tuning.mjs';
+import {
+  getTuningGuidance,
+  getTuningPreset,
+  noteFromFrequency,
+  TUNING_PRESETS,
+} from '../src/tuning.mjs';
 
 test('converts 440 Hz to A4 in tune', () => {
   const result = noteFromFrequency(440);
@@ -41,4 +46,24 @@ test('does not claim a matching string for a distant pitch', () => {
 
   assert.equal(result.matchesString, false);
   assert.equal(result.direction, 'flat');
+});
+
+test('provides Drop D with a lowered sixth string', () => {
+  const preset = getTuningPreset('drop-d');
+
+  assert.equal(preset.name, 'Drop D');
+  assert.equal(preset.strings.length, 6);
+  assert.equal(preset.strings[0].note, 'D');
+  assert.equal(preset.strings[0].octave, 2);
+  assert.ok(Math.abs(preset.strings[0].frequency - 73.42) < 1e-9);
+  assert.equal(TUNING_PRESETS.length, 5);
+});
+
+test('honors configurable in-tune tolerance', () => {
+  const frequency = 82.41 * 2 ** (8 / 1200);
+  const strict = getTuningGuidance(frequency, undefined, { inTuneCents: 5 });
+  const relaxed = getTuningGuidance(frequency, undefined, { inTuneCents: 10 });
+
+  assert.equal(strict.inTune, false);
+  assert.equal(relaxed.inTune, true);
 });

@@ -76,7 +76,7 @@ a {
   line-height: 1;
 }
 
-.tuning-badge,
+.tuning-control,
 .eyebrow {
   color: var(--soft);
   font-size: 12px;
@@ -85,13 +85,49 @@ a {
   text-transform: uppercase;
 }
 
-.tuning-badge {
-  padding: 7px 12px;
+.tuning-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tuning-control select,
+.tolerance-control select {
+  min-height: 36px;
+  padding: 6px 28px 6px 10px;
   border: 1px solid var(--line);
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.65);
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
   letter-spacing: 0.04em;
   text-transform: none;
+}
+
+.tuning-control select:focus-visible,
+.tolerance-control select:focus-visible {
+  outline: 3px solid rgba(37, 99, 235, 0.5);
+  outline-offset: 3px;
+}
+
+.tuner-controls {
+  display: flex;
+  justify-content: flex-end;
+  margin: -8px 0 16px;
+}
+
+.tolerance-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--soft);
+  font-size: 12px;
+}
+
+.tolerance-control select {
+  border-radius: 10px;
 }
 
 .hero {
@@ -616,7 +652,8 @@ footer a {
     padding-bottom: 20px;
   }
 
-  .tuning-badge {
+  .tuning-control select,
+  .tolerance-control select {
     font-size: 11px;
   }
 

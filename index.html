@@ -23,7 +23,10 @@
           <span class="brand-mark" aria-hidden="true">♪</span>
           <span>Guitar Tuner</span>
         </a>
-        <span class="tuning-badge">Standard tuning</span>
+        <label class="tuning-control">
+          <span>Tuning</span>
+          <select id="tuning-preset" aria-label="Tuning preset"></select>
+        </label>
       </header>
 
       <main>
@@ -37,6 +40,17 @@
           <div class="status-row">
             <span id="status-dot" class="status-dot" aria-hidden="true"></span>
             <span id="status-text" role="status" aria-live="polite">Microphone is off</span>
+          </div>
+
+          <div class="tuner-controls">
+            <label class="tolerance-control">
+              <span>In-tune tolerance</span>
+              <select id="tolerance-select" aria-label="In-tune tolerance">
+                <option value="5" selected>Strict · ±5 cents</option>
+                <option value="10">Normal · ±10 cents</option>
+                <option value="20">Relaxed · ±20 cents</option>
+              </select>
+            </label>
           </div>
 
           <div class="note-display">
@@ -92,13 +106,13 @@
               id="spectrum-canvas"
               width="640"
               height="240"
-              aria-label="Frequency spectrum with standard-tuning zones"
+              aria-label="Frequency spectrum with selected-tuning zones"
             >
-              Frequency spectrum with standard-tuning zones.
+              Frequency spectrum with selected-tuning zones.
             </canvas>
             <div class="spectrum-legend" aria-label="Spectrum legend">
-              <span><i class="legend-swatch legend-in-tune"></i>In tune · ±5 cents</span>
-              <span><i class="legend-swatch legend-near-tune"></i>Near · ±50 cents</span>
+              <span><i class="legend-swatch legend-in-tune"></i><span id="in-tune-legend">In tune · ±5 cents</span></span>
+              <span><i class="legend-swatch legend-near-tune"></i><span id="near-tune-legend">Near · ±50 cents</span></span>
             </div>
             <p id="spectrum-status" class="spectrum-status">Start listening to see the curve.</p>
           </section>
