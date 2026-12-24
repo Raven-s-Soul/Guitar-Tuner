@@ -1,4 +1,4 @@
-const CACHE_NAME = 'guitar-tuner-v2';
+const CACHE_NAME = 'guitar-tuner-v3';
 const APP_SHELL = [
   './',
   './index.html',
@@ -6,6 +6,9 @@ const APP_SHELL = [
   './app.js',
   './src/pitch.mjs',
   './src/tuning.mjs',
+  './src/stability.mjs',
+  './src/history.mjs',
+  './src/spectrum.mjs',
   './manifest.webmanifest',
   './assets/icon.svg',
   './assets/icon-192.png',

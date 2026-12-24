@@ -1,4 +1,13 @@
 import { detectPitch } from './src/pitch.mjs';
+import { PitchStabilityTracker } from './src/stability.mjs';
+import { PitchHistory } from './src/history.mjs';
+import {
+  SPECTRUM_MAX_FREQUENCY,
+  SPECTRUM_MIN_FREQUENCY,
+  frequencyToPosition,
+  getTuningZones,
+  positionToFrequency,
+} from './src/spectrum.mjs';
 import {
   STANDARD_TUNING,
   getTuningGuidance,
@@ -17,14 +26,42 @@ const listenButton = document.getElementById('listen-button');
 const listenButtonIcon = document.getElementById('listen-button-icon');
 const listenButtonLabel = document.getElementById('listen-button-label');
 const stringList = document.getElementById('string-list');
+const stableCard = document.querySelector('.stable-card');
+const stableStatus = document.getElementById('stable-status');
+const stableNote = document.getElementById('stable-note');
+const stableFrequency = document.getElementById('stable-frequency');
+const stableGuidance = document.getElementById('stable-guidance');
+const stableCents = document.getElementById('stable-cents');
+const historyList = document.getElementById('pitch-history');
+const clearHistoryButton = document.getElementById('clear-history');
+const spectrumCanvas = document.getElementById('spectrum-canvas');
+const spectrumContext = spectrumCanvas.getContext('2d');
+const spectrumStatus = document.getElementById('spectrum-status');
 
 let audioContext = null;
 let mediaStream = null;
 let analyser = null;
 let samples = new Float32Array(4096);
+let frequencyData = new Uint8Array(2048);
 let animationFrame = null;
 let lastAnalysis = 0;
+let lastLiveUpdate = 0;
+let lastSpectrumUpdate = 0;
 let isListening = false;
+let currentFrequency = null;
+let stabilityTracker = new PitchStabilityTracker({
+  stableFrames: 3,
+  toleranceCents: 20,
+});
+const pitchHistory = new PitchHistory({ maxEntries: 8, changeCents: 10 });
+
+function formatTime(timestamp) {
+  return new Date(timestamp).toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  });
+}
 
 function renderStringList() {
   const fragment = document.createDocumentFragment();
@@ -64,8 +101,9 @@ function setStatus(message, state = 'idle') {
 }
 
 function clearPitch() {
+  currentFrequency = null;
   detectedNote.textContent = '—';
-  detectedFrequency.textContent = isListening ? 'Listening · play a string' : 'Play a string to begin';
+  detectedFrequency.textContent = 'Play a string to begin';
   stringLabel.textContent = 'Standard tuning';
   guidanceText.textContent = 'E2 · A2 · D3 · G3 · B3 · E4';
   centsText.textContent = 'Waiting for a clear pitch';
@@ -77,6 +115,17 @@ function clearPitch() {
   }
 }
 
+function showNoPitch() {
+  if (currentFrequency === null) {
+    detectedFrequency.textContent = 'Play a string to begin';
+    centsText.textContent = 'Waiting for a clear pitch';
+  } else {
+    detectedFrequency.textContent = 'No clear pitch · last reading held';
+    centsText.textContent = 'Live reading held';
+  }
+  meterNeedle.classList.remove('is-visible');
+}
+
 function showPitch(frequency) {
   const note = noteFromFrequency(frequency);
   const guidance = getTuningGuidance(frequency);
@@ -85,6 +134,7 @@ function showPitch(frequency) {
     return;
   }
 
+  currentFrequency = frequency;
   detectedNote.textContent = `${note.note}${note.octave}`;
   detectedFrequency.textContent = `${frequency.toFixed(1)} Hz`;
 
@@ -116,6 +166,218 @@ function showPitch(frequency) {
   const position = Math.max(5, Math.min(95, 50 + (guidance.cents / 50) * 45));
   meterNeedle.style.setProperty('--needle-position', `${position}%`);
   meterNeedle.classList.add('is-visible');
+}
+
+function renderStableEmpty() {
+  stableCard.classList.remove('is-in-tune');
+  stableStatus.textContent = 'Waiting';
+  stableNote.textContent = '—';
+  stableFrequency.textContent = 'No stable pitch yet';
+  stableGuidance.textContent = 'It will stay here after the sound stops.';
+  stableCents.textContent = '';
+}
+
+function renderStableResult(entry) {
+  const note = noteFromFrequency(entry.frequency);
+  const guidance = getTuningGuidance(entry.frequency);
+
+  stableStatus.textContent = 'Held';
+  stableNote.textContent = note ? `${note.note}${note.octave}` : '—';
+  stableFrequency.textContent = `${entry.frequency.toFixed(1)} Hz · ${formatTime(entry.timestamp)}`;
+  stableCard.classList.toggle('is-in-tune', Boolean(guidance?.inTune));
+
+  if (!guidance?.matchesString) {
+    stableGuidance.textContent = 'No matching standard string';
+    stableCents.textContent = 'Try playing another string';
+    return;
+  }
+
+  stableGuidance.textContent = `String ${guidance.string} · ${guidance.label}`;
+  stableCents.textContent = guidance.inTune
+    ? 'In tune · 0 cents'
+    : `${Math.abs(guidance.cents)} cents ${guidance.direction} · ${
+        guidance.direction === 'flat' ? 'tune up' : 'tune down'
+      }`;
+}
+
+function renderHistory() {
+  historyList.replaceChildren();
+
+  if (pitchHistory.entries.length === 0) {
+    const empty = document.createElement('li');
+    empty.className = 'history-empty';
+    empty.textContent = 'No pitch readings yet';
+    historyList.append(empty);
+    return;
+  }
+
+  const fragment = document.createDocumentFragment();
+  for (const entry of pitchHistory.entries) {
+    const note = noteFromFrequency(entry.frequency);
+    const guidance = getTuningGuidance(entry.frequency);
+    const item = document.createElement('li');
+    item.className = 'history-item';
+
+    const time = document.createElement('span');
+    time.className = 'history-time';
+    time.textContent = formatTime(entry.timestamp);
+
+    const noteLabel = document.createElement('span');
+    noteLabel.className = 'history-note';
+    noteLabel.textContent = note ? `${note.note}${note.octave}` : '—';
+
+    const frequency = document.createElement('span');
+    frequency.className = 'history-frequency';
+    frequency.textContent = `${entry.frequency.toFixed(1)} Hz`;
+
+    const guidanceLabel = document.createElement('span');
+    guidanceLabel.className = 'history-guidance';
+    let guidanceSummary = 'No match';
+    if (guidance?.matchesString) {
+      guidanceSummary = guidance.inTune
+        ? 'In tune'
+        : `${Math.abs(guidance.cents)} cents ${guidance.direction}`;
+    }
+    guidanceLabel.textContent = `${entry.stable ? 'Stable' : 'Detecting'} · ${guidanceSummary}`;
+
+    item.append(time, noteLabel, frequency, guidanceLabel);
+    fragment.append(item);
+  }
+  historyList.append(fragment);
+}
+
+function showStableResult(frequency) {
+  renderStableResult({ frequency, timestamp: Date.now() });
+}
+
+function clearAnalysis() {
+  stabilityTracker = new PitchStabilityTracker({
+    stableFrames: 3,
+    toleranceCents: 20,
+  });
+  pitchHistory.clear();
+  clearPitch();
+  renderStableEmpty();
+  renderHistory();
+  drawSpectrum();
+  spectrumStatus.textContent = 'Analysis cleared. Start listening for a new curve.';
+}
+
+function drawSpectrum(data = null, markerFrequency = null, sampleRate = 44100) {
+  if (!spectrumContext) {
+    return;
+  }
+
+  const width = spectrumCanvas.width;
+  const height = spectrumCanvas.height;
+  const context = spectrumContext;
+  context.clearRect(0, 0, width, height);
+  context.fillStyle = '#171717';
+  context.fillRect(0, 0, width, height);
+
+  context.strokeStyle = 'rgba(245, 242, 239, 0.08)';
+  context.lineWidth = 1;
+  for (const fraction of [0.25, 0.5, 0.75]) {
+    context.beginPath();
+    context.moveTo(0, height * fraction);
+    context.lineTo(width, height * fraction);
+    context.stroke();
+  }
+
+  for (const zone of getTuningZones()) {
+    const nearStart = frequencyToPosition(
+      zone.nearStart,
+      SPECTRUM_MIN_FREQUENCY,
+      SPECTRUM_MAX_FREQUENCY,
+    ) * width;
+    const nearEnd = frequencyToPosition(
+      zone.nearEnd,
+      SPECTRUM_MIN_FREQUENCY,
+      SPECTRUM_MAX_FREQUENCY,
+    ) * width;
+    const inTuneStart = frequencyToPosition(
+      zone.inTuneStart,
+      SPECTRUM_MIN_FREQUENCY,
+      SPECTRUM_MAX_FREQUENCY,
+    ) * width;
+    const inTuneEnd = frequencyToPosition(
+      zone.inTuneEnd,
+      SPECTRUM_MIN_FREQUENCY,
+      SPECTRUM_MAX_FREQUENCY,
+    ) * width;
+    const center = frequencyToPosition(
+      zone.center,
+      SPECTRUM_MIN_FREQUENCY,
+      SPECTRUM_MAX_FREQUENCY,
+    ) * width;
+
+    context.fillStyle = 'rgba(217, 119, 6, 0.24)';
+    context.fillRect(nearStart, 0, Math.max(1, nearEnd - nearStart), height);
+    context.fillStyle = 'rgba(22, 115, 74, 0.72)';
+    context.fillRect(inTuneStart, 0, Math.max(1, inTuneEnd - inTuneStart), height);
+    context.strokeStyle = 'rgba(245, 242, 239, 0.35)';
+    context.beginPath();
+    context.moveTo(center, 0);
+    context.lineTo(center, height);
+    context.stroke();
+
+    context.fillStyle = '#f5f2ef';
+    context.font = '11px ui-monospace, monospace';
+    context.textAlign = 'center';
+    context.fillText(zone.note, center, 16);
+  }
+
+  context.fillStyle = '#d6d3d1';
+  context.font = '12px ui-monospace, monospace';
+  context.textAlign = 'left';
+  context.fillText('60 Hz', 8, height - 8);
+  context.textAlign = 'right';
+  context.fillText('500 Hz', width - 8, height - 8);
+
+  if (data && data.length > 0) {
+    const nyquist = sampleRate / 2;
+    context.beginPath();
+    for (let x = 0; x <= width; x += 2) {
+      const frequency = positionToFrequency(
+        x / width,
+        SPECTRUM_MIN_FREQUENCY,
+        SPECTRUM_MAX_FREQUENCY,
+      );
+      const bin = Math.min(
+        data.length - 1,
+        Math.max(0, Math.round((frequency / nyquist) * (data.length - 1))),
+      );
+      const amplitude = data[bin] / 255;
+      const y = height - 14 - amplitude * (height - 42);
+      if (x === 0) {
+        context.moveTo(x, y);
+      } else {
+        context.lineTo(x, y);
+      }
+    }
+    context.strokeStyle = '#f5f2ef';
+    context.lineWidth = 2;
+    context.stroke();
+  } else {
+    context.fillStyle = '#a8a29e';
+    context.font = '14px system-ui, sans-serif';
+    context.textAlign = 'center';
+    context.fillText('Start listening to see the curve', width / 2, height / 2 + 24);
+  }
+
+  if (markerFrequency) {
+    const markerX = frequencyToPosition(
+      markerFrequency,
+      SPECTRUM_MIN_FREQUENCY,
+      SPECTRUM_MAX_FREQUENCY,
+    ) * width;
+    context.strokeStyle = '#7fffff';
+    context.lineWidth = 3;
+    context.beginPath();
+    context.moveTo(markerX, 0);
+    context.lineTo(markerX, height);
+    context.stroke();
+  }
 }
 
 function updateButton() {
@@ -150,16 +412,64 @@ function analyse(timestamp) {
     return;
   }
 
-  // Throttle analysis to keep mobile CPUs and batteries in good shape.
   if (timestamp - lastAnalysis >= 66) {
     analyser.getFloatTimeDomainData(samples);
     const pitch = detectPitch(samples, audioContext.sampleRate);
+    const stability = pitch
+      ? stabilityTracker.update(pitch.frequency)
+      : stabilityTracker.update(null);
+
     if (pitch) {
-      showPitch(pitch.frequency);
-      setStatus('Listening · pitch detected', 'listening');
+      const historyEntry = pitchHistory.add(pitch.frequency, {
+        stable: stability.status === 'stable',
+        timestamp: Date.now(),
+      });
+      if (historyEntry) {
+        renderHistory();
+      }
+      if (stability.isNewStable) {
+        showStableResult(stability.frequency);
+      }
+    }
+
+    if (timestamp - lastLiveUpdate >= 100) {
+      if (pitch) {
+        showPitch(pitch.frequency);
+      } else {
+        showNoPitch();
+      }
+      lastLiveUpdate = timestamp;
+    }
+
+    if (timestamp - lastSpectrumUpdate >= 100) {
+      if (typeof analyser.getByteFrequencyData === 'function') {
+        analyser.getByteFrequencyData(frequencyData);
+        drawSpectrum(frequencyData, pitch?.frequency ?? null, audioContext.sampleRate);
+      } else {
+        drawSpectrum(null, pitch?.frequency ?? null, audioContext.sampleRate);
+      }
+      spectrumStatus.textContent = pitch
+        ? `${pitch.frequency.toFixed(1)} Hz marker`
+        : stability.status === 'held'
+          ? 'No clear pitch · stable result held'
+          : 'Listening for a clear pitch';
+      lastSpectrumUpdate = timestamp;
+    }
+
+    if (pitch) {
+      setStatus(
+        stability.status === 'stabilizing'
+          ? 'Listening · stabilizing…'
+          : 'Listening · pitch detected',
+        'listening',
+      );
     } else {
-      clearPitch();
-      setStatus('Listening · play a string', 'listening');
+      setStatus(
+        stability.status === 'held'
+          ? 'Listening · holding last stable result'
+          : 'Listening · play a string',
+        'listening',
+      );
     }
     lastAnalysis = timestamp;
   }
@@ -181,6 +491,9 @@ async function startListening() {
 
   try {
     setStatus('Requesting microphone access…');
+    stabilityTracker.update(null);
+    clearPitch();
+    drawSpectrum();
     mediaStream = await navigator.mediaDevices.getUserMedia({
       audio: {
         echoCancellation: false,
@@ -198,11 +511,15 @@ async function startListening() {
     analyser.smoothingTimeConstant = 0;
     source.connect(analyser);
     samples = new Float32Array(analyser.fftSize);
+    frequencyData = new Uint8Array(analyser.frequencyBinCount || 2048);
 
     isListening = true;
+    lastAnalysis = 0;
+    lastLiveUpdate = 0;
+    lastSpectrumUpdate = 0;
     updateButton();
-    clearPitch();
     setStatus('Listening · play a string', 'listening');
+    spectrumStatus.textContent = 'Live spectrum';
     animationFrame = requestAnimationFrame(analyse);
   } catch (error) {
     releaseAudio();
@@ -222,10 +539,12 @@ async function startListening() {
 
 function stopListening() {
   isListening = false;
+  stabilityTracker.update(null);
   releaseAudio();
   updateButton();
   clearPitch();
   setStatus('Microphone is off');
+  spectrumStatus.textContent = 'Last spectrum held';
 }
 
 listenButton.addEventListener('click', () => {
@@ -235,6 +554,8 @@ listenButton.addEventListener('click', () => {
     void startListening();
   }
 });
+
+clearHistoryButton.addEventListener('click', clearAnalysis);
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && isListening) {
@@ -250,6 +571,9 @@ window.addEventListener('pagehide', () => {
 
 renderStringList();
 clearPitch();
+renderStableEmpty();
+renderHistory();
+drawSpectrum();
 updateButton();
 
 if ('serviceWorker' in navigator) {

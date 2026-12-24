@@ -69,6 +69,51 @@
           <p class="privacy">Audio is processed on your device. Nothing is recorded or uploaded.</p>
         </section>
 
+        <section class="analysis-grid" aria-label="Pitch analysis">
+          <section class="stable-card" aria-labelledby="stable-title">
+            <div class="section-heading">
+              <h2 id="stable-title">Stable result</h2>
+              <span id="stable-status" class="stable-status" aria-live="polite">Waiting</span>
+            </div>
+            <p id="stable-note" class="stable-note">—</p>
+            <p id="stable-frequency" class="stable-frequency">No stable pitch yet</p>
+            <p id="stable-guidance" class="stable-guidance">
+              It will stay here after the sound stops.
+            </p>
+            <p id="stable-cents" class="stable-cents"></p>
+          </section>
+
+          <section class="spectrum-card" aria-labelledby="spectrum-title">
+            <div class="section-heading">
+              <h2 id="spectrum-title">Frequency spectrum</h2>
+              <span>60–500 Hz</span>
+            </div>
+            <canvas
+              id="spectrum-canvas"
+              width="640"
+              height="240"
+              aria-label="Frequency spectrum with standard-tuning zones"
+            >
+              Frequency spectrum with standard-tuning zones.
+            </canvas>
+            <div class="spectrum-legend" aria-label="Spectrum legend">
+              <span><i class="legend-swatch legend-in-tune"></i>In tune · ±5 cents</span>
+              <span><i class="legend-swatch legend-near-tune"></i>Near · ±50 cents</span>
+            </div>
+            <p id="spectrum-status" class="spectrum-status">Start listening to see the curve.</p>
+          </section>
+        </section>
+
+        <section class="history-section" aria-labelledby="history-title">
+          <div class="section-heading history-heading">
+            <h2 id="history-title">Pitch history</h2>
+            <button id="clear-history" class="clear-history" type="button">Clear</button>
+          </div>
+          <ol id="pitch-history" class="pitch-history" aria-live="polite">
+            <li class="history-empty">No pitch readings yet</li>
+          </ol>
+        </section>
+
         <section class="strings-section" aria-labelledby="strings-title">
           <div class="section-heading">
             <h2 id="strings-title">Standard tuning</h2>

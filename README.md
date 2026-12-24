@@ -9,6 +9,11 @@ A private, microphone-based guitar tuner for iPhone and Android.
 - Standard guitar tuning: E2, A2, D3, G3, B3, E4.
 - Detects the played note, nearest string, and pitch error in cents.
 - Shows flat/sharp guidance and an in-tune indicator.
+- Separate stable-result card that remains visible during silence and after stop.
+- Pitch history with detecting and stable transitions, so startup frequency changes
+  remain readable instead of being overwritten by the live meter.
+- Frequency spectrum canvas with a curve, a detected-frequency marker, green
+  in-tune zones (±5 cents), and amber near-tune zones (±50 cents).
 - Processes audio on the device; nothing is recorded or uploaded.
 - Offline app-shell caching after the first visit.
 
@@ -32,31 +37,39 @@ this project setup.
 1. Open the app and allow microphone access when asked.
 2. Press **Start listening**.
 3. Play one guitar string.
-4. Tune up when the app says **Tune up** (flat), or down when it says
+4. Watch the live meter and the frequency spectrum.
+5. Read the **Stable result** card and **Pitch history** for a persistent reading.
+6. Tune up when the app says **Tune up** (flat), or down when it says
    **Tune down** (sharp), until it says **You are in tune**.
-5. Press **Stop listening** when finished.
+7. Press **Stop listening** when finished. The last stable result and spectrum
+   remain available until you start again or press **Clear**.
 
 On iPhone, the app can be added to the Home Screen from Safari's Share menu.
 On Android, Chrome can offer an install option.
 
 ## Test
 
-The pitch and tuning logic uses Node's built-in test runner:
+The pitch, tuning, stability, history, and spectrum logic uses Node's built-in
+test runner:
 
 ```sh
 node --test tests/*.test.mjs
 ```
 
 The tests cover sine waves, guitar-like harmonics, low E, silence, noise, note
-conversion, and standard-tuning guidance.
+conversion, standard-tuning guidance, stable-reading detection, transition
+history, and logarithmic spectrum/tuning-zone calculations.
 
 ## Project structure
 
-- `index.html` — accessible mobile interface.
-- `styles.css` — responsive layout and tuner meter.
-- `app.js` — microphone, Web Audio, and UI controller.
+- `index.html` — accessible mobile interface and analysis panels.
+- `styles.css` — responsive layout, tuner meter, spectrum, and history cards.
+- `app.js` — microphone, Web Audio, canvas, and UI controller.
 - `src/pitch.mjs` — time-domain pitch detection.
 - `src/tuning.mjs` — note conversion and standard-tuning data.
+- `src/stability.mjs` — consistent-reading detection and stable-result holding.
+- `src/history.mjs` — bounded detecting/stable pitch transition history.
+- `src/spectrum.mjs` — logarithmic frequency mapping and tuning zones.
 - `manifest.webmanifest` — PWA metadata.
 - `sw.js` — offline app-shell cache.
 - `assets/` — app icons.
@@ -69,6 +82,7 @@ conversion, and standard-tuning guidance.
   the tuning data is kept separate so alternate tunings can be added later.
 - English interface text.
 - Microphone starts only after the user presses the button.
+- Live readings are throttled; stable results require three consistent readings.
 
 ## License
 
