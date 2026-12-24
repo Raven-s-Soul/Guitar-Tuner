@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title id="title">Guitar Tuner</title>
+  <rect width="512" height="512" rx="112" fill="#171717"/>
+  <circle cx="256" cy="256" r="154" fill="none" stroke="#f5f2ef" stroke-width="18"/>
+  <path d="M256 112v188" fill="none" stroke="#16734a" stroke-width="24" stroke-linecap="round"/>
+  <path d="M176 300h160" fill="none" stroke="#f5f2ef" stroke-width="18" stroke-linecap="round"/>
+  <circle cx="256" cy="300" r="28" fill="#f5f2ef"/>
+  <path d="M256 160v92" fill="none" stroke="#f5f2ef" stroke-width="12" stroke-linecap="round" opacity="0.65"/>
+</svg>
