@@ -1,0 +1,21 @@
+# Dependencies
+node_modules/
+.pnp/
+.pnp.js
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+
+# Editor and OS files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Test and coverage output
+coverage/
+.pytest_cache/
+__pycache__/
+*.pyc
