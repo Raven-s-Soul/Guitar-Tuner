@@ -15,6 +15,32 @@ test('emits a stable result after three consistent readings', () => {
   assert.equal(result.frequency, 110);
 });
 
+test('emits a new stable result when the pitch changes within the stability tolerance', () => {
+  const tracker = new PitchStabilityTracker({ stableFrames: 2, toleranceCents: 20 });
+  tracker.update(110);
+  assert.equal(tracker.update(110).isNewStable, true);
+
+  const changed = tracker.update(111);
+  assert.equal(changed.status, 'stable');
+  assert.equal(changed.isNewStable, true);
+  assert.equal(changed.frequency, 111);
+  assert.equal(tracker.update(111).isNewStable, false);
+});
+
+test('filters sub-cent jitter without hiding meaningful pitch changes', () => {
+  const tracker = new PitchStabilityTracker({
+    stableFrames: 2,
+    toleranceCents: 20,
+    changeCents: 1,
+  });
+  tracker.update(110);
+  tracker.update(110);
+
+  assert.equal(tracker.update(110.01).isNewStable, false);
+  assert.equal(tracker.update(110.02).isNewStable, false);
+  assert.equal(tracker.update(110.1).isNewStable, true);
+});
+
 test('holds the last stable frequency when audio disappears', () => {
   const tracker = new PitchStabilityTracker({ stableFrames: 3, toleranceCents: 20 });
   tracker.update(110);

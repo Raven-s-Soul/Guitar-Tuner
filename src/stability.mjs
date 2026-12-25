@@ -4,9 +4,10 @@ function centsBetween(first, second) {
 
 /** Hold a pitch until several consecutive readings agree on it. */
 export class PitchStabilityTracker {
-  constructor({ stableFrames = 3, toleranceCents = 20 } = {}) {
+  constructor({ stableFrames = 3, toleranceCents = 20, changeCents = 1 } = {}) {
     this.stableFrames = stableFrames;
     this.toleranceCents = toleranceCents;
+    this.changeCents = changeCents;
     this.candidate = null;
     this.lastStable = null;
   }
@@ -35,10 +36,13 @@ export class PitchStabilityTracker {
       return { status: 'stabilizing', frequency, isNewStable: false };
     }
 
+    // Ignore sub-cent jitter, but refresh the held card for real pitch changes.
     const isNewStable =
       this.lastStable === null ||
-      centsBetween(this.candidate.frequency, this.lastStable) > this.toleranceCents;
-    this.lastStable = this.candidate.frequency;
+      centsBetween(this.candidate.frequency, this.lastStable) >= this.changeCents;
+    if (isNewStable) {
+      this.lastStable = this.candidate.frequency;
+    }
 
     return {
       status: 'stable',
