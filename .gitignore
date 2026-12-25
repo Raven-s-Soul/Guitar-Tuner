@@ -19,3 +19,6 @@ coverage/
 .pytest_cache/
 __pycache__/
 *.pyc
+
+# Generated Capacitor web assets
+www/

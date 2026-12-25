@@ -69,6 +69,26 @@ The tests cover sine waves, guitar-like harmonics, low E, silence, noise, note
 conversion, tuning presets, tolerance, and reference calibration, stable-reading
 detection, transition history, and logarithmic spectrum/tuning-zone calculations.
 
+## Android with Capacitor
+
+The project includes a Capacitor 9.2.1 Android wrapper. The PWA source remains at
+the repository root; `npm run build:web` copies only the web shell into the generated,
+git-ignored `www/` directory.
+
+```sh
+npm install
+npm run android:build
+```
+
+The build script runs on Windows and produces
+`android/app/build/outputs/apk/debug/app-debug.apk`. On other platforms, run
+`npm run android:sync` and then `./gradlew assembleDebug` from `android/`.
+
+Set `ANDROID_HOME` to an Android SDK containing platform 37 and build-tools 37.
+The Android manifest declares `RECORD_AUDIO` and `MODIFY_AUDIO_SETTINGS` for
+microphone capture. A successful Gradle build does not verify microphone behavior;
+test permission, audio input, and pitch detection on a physical Android device.
+
 ## Project structure
 
 - `index.html` — accessible mobile interface and analysis panels.
@@ -82,11 +102,16 @@ detection, transition history, and logarithmic spectrum/tuning-zone calculations
 - `manifest.webmanifest` — PWA metadata.
 - `sw.js` — offline app-shell cache.
 - `assets/` — app icons.
-- `tests/` — automated logic tests.
+- `tests/` — automated logic and Capacitor configuration tests.
+- `capacitor.config.json` — Capacitor app ID, name, and web directory.
+- `android/` — generated Android native project.
+- `scripts/prepare-web.mjs` — selective PWA-to-`www/` build step.
+- `www/` — generated Capacitor web assets; do not edit directly.
 
 ## Decisions
 
-- PWA rather than separate native iOS/Android apps.
+- PWA remains the web version; Capacitor provides an Android wrapper without
+  rewriting the tuner logic.
 - Standard tuning remains the default, with five common presets available:
   Standard, Drop D, DADGAD, Open G, and Open D.
 - Tolerance is selectable because different players prefer different amounts of
