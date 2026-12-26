@@ -22,3 +22,13 @@ __pycache__/
 
 # Generated Capacitor web assets
 www/
+
+# Native Android build outputs and local signing files
+*.apk
+*.aab
+*.jks
+*.keystore
+local.properties
+android/.gradle/
+android/build/
+android/app/build/
